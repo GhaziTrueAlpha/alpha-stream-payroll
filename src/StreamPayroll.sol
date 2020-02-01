@@ -36,4 +36,29 @@ contract StreamPayroll {
         (bool ok, bytes memory data) = token.call(abi.encodeWithSelector(0x23b872dd, msg.sender, address(this), deposit));
         require(ok && (data.length == 0 || abi.decode(data, (bool))), "TRANSFER_FROM_FAILED");
     }
+
+    function accrued(uint256 id) public view returns (uint256) {
+        Stream storage s = _streams[id];
+        require(s.employer != address(0), "NO_STREAM");
+        uint256 t = block.timestamp;
+        if (t > s.end) t = s.end;
+        if (t <= s.start) return 0;
+        return (uint256(s.deposit) * (t - s.start)) / s.duration;
+    }
+
+    function withdrawable(uint256 id) public view returns (uint256) {
+        Stream storage s = _streams[id];
+        require(s.employer != address(0), "NO_STREAM");
+        return accrued(id) - s.withdrawn;
+    }
+
+    function withdraw(uint256 id) external {
+        Stream storage s = _streams[id];
+        require(s.employer != address(0), "NO_STREAM");
+        require(s.employee == msg.sender, "NOT_EMPLOYEE");
+        uint256 due = accrued(id) - s.withdrawn;
+        require(due > 0, "NOTHING_DUE");
+        s.withdrawn += uint128(due);
+        require(IERC20(s.token).transfer(msg.sender, due), "TRANSFER_FAILED");
+    }
 }
