@@ -6,3 +6,6 @@
 ## v0.3.0 — 2019-11-26
 - refine add linear accrual views and employee withdrawal implementation notes in DEVLOG
 
+## v0.5.0 — 2020-02-03
+- tighten guard external calls with reentrancy lock and safe token helpers implementation notes in DEVLOG
+
