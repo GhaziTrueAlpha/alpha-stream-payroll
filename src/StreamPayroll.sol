@@ -24,10 +24,18 @@ contract StreamPayroll {
 
     uint256 public nextStreamId = 1;
     mapping(uint256 => Stream) private _streams;
+    uint256 private _lock = 1;
 
     event StreamCreated(uint256 indexed id, address indexed employer, address indexed employee, address token, uint256 deposit, uint64 start, uint64 end);
 
-    function createStream(address token, address employee, uint256 deposit, uint64 start, uint64 end) external returns (uint256 id) {
+    modifier nonReentrant() {
+        require(_lock == 1, "REENTRANT");
+        _lock = 2;
+        _;
+        _lock = 1;
+    }
+
+    function createStream(address token, address employee, uint256 deposit, uint64 start, uint64 end) external nonReentrant returns (uint256 id) {
         require(deposit > 0 && deposit <= type(uint128).max, "BAD_DEPOSIT");
         require(end > start, "BAD_WINDOW");
         id = nextStreamId++;
@@ -52,13 +60,19 @@ contract StreamPayroll {
         return accrued(id) - s.withdrawn;
     }
 
-    function withdraw(uint256 id) external {
+    function withdraw(uint256 id) external nonReentrant {
         Stream storage s = _streams[id];
         require(s.employer != address(0), "NO_STREAM");
         require(s.employee == msg.sender, "NOT_EMPLOYEE");
         uint256 due = accrued(id) - s.withdrawn;
         require(due > 0, "NOTHING_DUE");
         s.withdrawn += uint128(due);
-        require(IERC20(s.token).transfer(msg.sender, due), "TRANSFER_FAILED");
+        _push(s.token, msg.sender, due);
+    }
+
+    function _push(address token, address to, uint256 amount) internal {
+        if (amount == 0) return;
+        (bool ok, bytes memory data) = token.call(abi.encodeWithSelector(0xa9059cbb, to, amount));
+        require(ok && (data.length == 0 || abi.decode(data, (bool))), "TRANSFER_FAILED");
     }
 }
