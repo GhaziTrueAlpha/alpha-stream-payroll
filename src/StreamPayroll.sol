@@ -70,6 +70,20 @@ contract StreamPayroll {
         _push(s.token, msg.sender, due);
     }
 
+    function cancel(uint256 id) external nonReentrant {
+        Stream storage s = _streams[id];
+        require(s.employer != address(0), "NO_STREAM");
+        require(s.employer == msg.sender, "NOT_EMPLOYER");
+        require(!s.closed, "CLOSED");
+        uint256 earned = accrued(id);
+        uint256 paid = earned - s.withdrawn;
+        uint256 refund = uint256(s.deposit) - earned;
+        s.closed = true;
+        s.withdrawn = uint128(earned);
+        _push(s.token, s.employee, paid);
+        _push(s.token, s.employer, refund);
+    }
+
     function _push(address token, address to, uint256 amount) internal {
         if (amount == 0) return;
         (bool ok, bytes memory data) = token.call(abi.encodeWithSelector(0xa9059cbb, to, amount));
