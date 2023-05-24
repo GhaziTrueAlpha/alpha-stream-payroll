@@ -50,8 +50,10 @@ contract StreamPayroll {
         require(s.employer != address(0), "NO_STREAM");
         uint256 t = block.timestamp;
         if (t > s.end) t = s.end;
+        if (s.paused && t > s.pausedAt) t = s.pausedAt;
         if (t <= s.start) return 0;
-        return (uint256(s.deposit) * (t - s.start)) / s.duration;
+        uint256 active = t - s.start - s.pausedTotal;
+        return (uint256(s.deposit) * active) / s.duration;
     }
 
     function withdrawable(uint256 id) public view returns (uint256) {
@@ -68,6 +70,27 @@ contract StreamPayroll {
         require(due > 0, "NOTHING_DUE");
         s.withdrawn += uint128(due);
         _push(s.token, msg.sender, due);
+    }
+
+    function pause(uint256 id) external {
+        Stream storage s = _streams[id];
+        require(s.employer != address(0), "NO_STREAM");
+        require(s.employer == msg.sender, "NOT_EMPLOYER");
+        require(!s.closed && !s.paused, "BAD_STATE");
+        require(block.timestamp >= s.start && block.timestamp < s.end, "OUTSIDE_WINDOW");
+        s.paused = true;
+        s.pausedAt = uint64(block.timestamp);
+    }
+
+    function resume(uint256 id) external {
+        Stream storage s = _streams[id];
+        require(s.employer != address(0), "NO_STREAM");
+        require(s.employer == msg.sender, "NOT_EMPLOYER");
+        require(!s.closed && s.paused, "BAD_STATE");
+        uint64 delta = uint64(block.timestamp) - s.pausedAt;
+        s.pausedTotal += delta;
+        s.end += delta;
+        s.paused = false;
     }
 
     function cancel(uint256 id) external nonReentrant {
