@@ -27,6 +27,10 @@ contract StreamPayroll {
     uint256 private _lock = 1;
 
     event StreamCreated(uint256 indexed id, address indexed employer, address indexed employee, address token, uint256 deposit, uint64 start, uint64 end);
+    event Withdrawn(uint256 indexed id, address indexed employee, uint256 amount);
+    event Paused(uint256 indexed id, uint64 pausedAt);
+    event Resumed(uint256 indexed id, uint64 newEnd);
+    event Canceled(uint256 indexed id, uint256 paidToEmployee, uint256 refundedToEmployer);
 
     modifier nonReentrant() {
         require(_lock == 1, "REENTRANT");
@@ -62,6 +66,11 @@ contract StreamPayroll {
         return accrued(id) - s.withdrawn;
     }
 
+    function getStream(uint256 id) external view returns (Stream memory) {
+        require(_streams[id].employer != address(0), "NO_STREAM");
+        return _streams[id];
+    }
+
     function withdraw(uint256 id) external nonReentrant {
         Stream storage s = _streams[id];
         require(s.employer != address(0), "NO_STREAM");
@@ -69,6 +78,7 @@ contract StreamPayroll {
         uint256 due = accrued(id) - s.withdrawn;
         require(due > 0, "NOTHING_DUE");
         s.withdrawn += uint128(due);
+        emit Withdrawn(id, msg.sender, due);
         _push(s.token, msg.sender, due);
     }
 
@@ -80,6 +90,7 @@ contract StreamPayroll {
         require(block.timestamp >= s.start && block.timestamp < s.end, "OUTSIDE_WINDOW");
         s.paused = true;
         s.pausedAt = uint64(block.timestamp);
+        emit Paused(id, s.pausedAt);
     }
 
     function resume(uint256 id) external {
@@ -91,6 +102,7 @@ contract StreamPayroll {
         s.pausedTotal += delta;
         s.end += delta;
         s.paused = false;
+        emit Resumed(id, s.end);
     }
 
     function cancel(uint256 id) external nonReentrant {
@@ -103,6 +115,7 @@ contract StreamPayroll {
         uint256 refund = uint256(s.deposit) - earned;
         s.closed = true;
         s.withdrawn = uint128(earned);
+        emit Canceled(id, paid, refund);
         _push(s.token, s.employee, paid);
         _push(s.token, s.employer, refund);
     }
