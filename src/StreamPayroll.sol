@@ -40,42 +40,34 @@ contract StreamPayroll {
     }
 
     function createStream(address token, address employee, uint256 deposit, uint64 start, uint64 end) external nonReentrant returns (uint256 id) {
+        require(token != address(0) && employee != address(0), "ZERO_ADDRESS");
         require(deposit > 0 && deposit <= type(uint128).max, "BAD_DEPOSIT");
-        require(end > start, "BAD_WINDOW");
+        require(end > start && start >= block.timestamp, "BAD_WINDOW");
         id = nextStreamId++;
         _streams[id] = Stream(msg.sender, employee, token, start, end, end - start, 0, 0, uint128(deposit), 0, false, false);
         emit StreamCreated(id, msg.sender, employee, token, deposit, start, end);
-        (bool ok, bytes memory data) = token.call(abi.encodeWithSelector(0x23b872dd, msg.sender, address(this), deposit));
-        require(ok && (data.length == 0 || abi.decode(data, (bool))), "TRANSFER_FROM_FAILED");
+        _pull(token, msg.sender, deposit);
     }
 
     function accrued(uint256 id) public view returns (uint256) {
-        Stream storage s = _streams[id];
-        require(s.employer != address(0), "NO_STREAM");
-        uint256 t = block.timestamp;
-        if (t > s.end) t = s.end;
-        if (s.paused && t > s.pausedAt) t = s.pausedAt;
-        if (t <= s.start) return 0;
-        uint256 active = t - s.start - s.pausedTotal;
-        return (uint256(s.deposit) * active) / s.duration;
+        return _accrued(_stream(id));
     }
 
     function withdrawable(uint256 id) public view returns (uint256) {
-        Stream storage s = _streams[id];
-        require(s.employer != address(0), "NO_STREAM");
-        return accrued(id) - s.withdrawn;
+        Stream storage s = _stream(id);
+        if (s.closed) return 0;
+        return _accrued(s) - s.withdrawn;
     }
 
     function getStream(uint256 id) external view returns (Stream memory) {
-        require(_streams[id].employer != address(0), "NO_STREAM");
-        return _streams[id];
+        return _stream(id);
     }
 
     function withdraw(uint256 id) external nonReentrant {
-        Stream storage s = _streams[id];
-        require(s.employer != address(0), "NO_STREAM");
+        Stream storage s = _stream(id);
         require(s.employee == msg.sender, "NOT_EMPLOYEE");
-        uint256 due = accrued(id) - s.withdrawn;
+        require(!s.closed, "CLOSED");
+        uint256 due = _accrued(s) - s.withdrawn;
         require(due > 0, "NOTHING_DUE");
         s.withdrawn += uint128(due);
         emit Withdrawn(id, msg.sender, due);
@@ -83,8 +75,7 @@ contract StreamPayroll {
     }
 
     function pause(uint256 id) external {
-        Stream storage s = _streams[id];
-        require(s.employer != address(0), "NO_STREAM");
+        Stream storage s = _stream(id);
         require(s.employer == msg.sender, "NOT_EMPLOYER");
         require(!s.closed && !s.paused, "BAD_STATE");
         require(block.timestamp >= s.start && block.timestamp < s.end, "OUTSIDE_WINDOW");
@@ -94,8 +85,7 @@ contract StreamPayroll {
     }
 
     function resume(uint256 id) external {
-        Stream storage s = _streams[id];
-        require(s.employer != address(0), "NO_STREAM");
+        Stream storage s = _stream(id);
         require(s.employer == msg.sender, "NOT_EMPLOYER");
         require(!s.closed && s.paused, "BAD_STATE");
         uint64 delta = uint64(block.timestamp) - s.pausedAt;
@@ -106,11 +96,10 @@ contract StreamPayroll {
     }
 
     function cancel(uint256 id) external nonReentrant {
-        Stream storage s = _streams[id];
-        require(s.employer != address(0), "NO_STREAM");
+        Stream storage s = _stream(id);
         require(s.employer == msg.sender, "NOT_EMPLOYER");
         require(!s.closed, "CLOSED");
-        uint256 earned = accrued(id);
+        uint256 earned = _accrued(s);
         uint256 paid = earned - s.withdrawn;
         uint256 refund = uint256(s.deposit) - earned;
         s.closed = true;
@@ -118,6 +107,25 @@ contract StreamPayroll {
         emit Canceled(id, paid, refund);
         _push(s.token, s.employee, paid);
         _push(s.token, s.employer, refund);
+    }
+
+    function _stream(uint256 id) internal view returns (Stream storage) {
+        require(_streams[id].employer != address(0), "NO_STREAM");
+        return _streams[id];
+    }
+
+    function _accrued(Stream storage s) internal view returns (uint256) {
+        uint256 t = block.timestamp;
+        if (t > s.end) t = s.end;
+        if (s.paused && t > s.pausedAt) t = s.pausedAt;
+        if (t <= s.start) return 0;
+        uint256 active = t - s.start - s.pausedTotal;
+        return (uint256(s.deposit) * active) / s.duration;
+    }
+
+    function _pull(address token, address from, uint256 amount) internal {
+        (bool ok, bytes memory data) = token.call(abi.encodeWithSelector(0x23b872dd, from, address(this), amount));
+        require(ok && (data.length == 0 || abi.decode(data, (bool))), "TRANSFER_FROM_FAILED");
     }
 
     function _push(address token, address to, uint256 amount) internal {
