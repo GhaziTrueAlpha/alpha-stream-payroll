@@ -12,3 +12,6 @@
 ## v0.7.0 — 2021-08-23
 - summarize allow employer cancellation with earned payout and remainder refund implementation notes in DEVLOG
 
+## v0.14.0 — 2026-09-17
+- polish test pause freeze and resumed stream end extension math implementation notes in DEVLOG
+
