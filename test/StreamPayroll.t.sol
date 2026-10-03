@@ -76,4 +76,20 @@ contract StreamPayrollTest {
         _eq(token.balanceOf(EMPLOYEE), 500 ether, "employee paid");
         _eq(payroll.withdrawable(id), 0, "nothing pending");
     }
+
+    function testPauseFreezesAccrualAndExtendsEnd() public {
+        uint64 t0 = uint64(block.timestamp);
+        uint256 id = _open(t0, t0 + 100, 1000 ether);
+        vm.warp(t0 + 25);
+        vm.prank(EMPLOYER);
+        payroll.pause(id);
+        vm.warp(t0 + 60);
+        _eq(payroll.accrued(id), 250 ether, "frozen while paused");
+        vm.prank(EMPLOYER);
+        payroll.resume(id);
+        vm.warp(t0 + 80);
+        _eq(payroll.accrued(id), 450 ether, "accrual resumes after shift");
+        vm.warp(t0 + 135);
+        _eq(payroll.accrued(id), 1000 ether, "full deposit vested at extended end");
+    }
 }
