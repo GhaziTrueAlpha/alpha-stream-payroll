@@ -75,6 +75,9 @@ contract StreamPayrollTest {
         payroll.withdraw(id);
         _eq(token.balanceOf(EMPLOYEE), 500 ether, "employee paid");
         _eq(payroll.withdrawable(id), 0, "nothing pending");
+        vm.prank(EMPLOYEE);
+        (bool second,) = address(payroll).call(abi.encodeWithSignature("withdraw(uint256)", id));
+        require(!second, "double withdraw must revert");
     }
 
     function testPauseFreezesAccrualAndExtendsEnd() public {
@@ -91,5 +94,33 @@ contract StreamPayrollTest {
         _eq(payroll.accrued(id), 450 ether, "accrual resumes after shift");
         vm.warp(t0 + 135);
         _eq(payroll.accrued(id), 1000 ether, "full deposit vested at extended end");
+    }
+
+    function testCancelSettlesEarnedAndRefundsRest() public {
+        uint64 t0 = uint64(block.timestamp);
+        uint256 id = _open(t0, t0 + 100, 1000 ether);
+        vm.warp(t0 + 30);
+        vm.prank(EMPLOYEE);
+        payroll.withdraw(id);
+        vm.prank(EMPLOYER);
+        payroll.cancel(id);
+        _eq(token.balanceOf(EMPLOYEE), 300 ether, "earned paid to employee");
+        _eq(token.balanceOf(EMPLOYER), 999700 ether, "unearned refunded to employer");
+        vm.prank(EMPLOYEE);
+        (bool afterCancel,) = address(payroll).call(abi.encodeWithSignature("withdraw(uint256)", id));
+        require(!afterCancel, "withdraw after cancel must revert");
+        vm.prank(EMPLOYER);
+        (bool again,) = address(payroll).call(abi.encodeWithSignature("cancel(uint256)", id));
+        require(!again, "double cancel must revert");
+    }
+
+    function testRejectsStrangerWithdraw() public {
+        uint64 t0 = uint64(block.timestamp);
+        uint256 id = _open(t0, t0 + 10, 10 ether);
+        vm.warp(t0 + 5);
+        vm.prank(address(0xBAD));
+        (bool ok,) = address(payroll).call(abi.encodeWithSignature("withdraw(uint256)", id));
+        require(!ok, "stranger must not withdraw");
+        _eq(payroll.withdrawable(id), 5 ether, "owed amount untouched");
     }
 }
