@@ -15,3 +15,6 @@
 ## v0.14.0 — 2026-09-17
 - polish test pause freeze and resumed stream end extension math implementation notes in DEVLOG
 
+## v0.17.0 — 2026-11-28
+- polish freeze accrued view for cancelled streams and add closed-state regression test implementation notes...
+

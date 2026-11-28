@@ -4,15 +4,15 @@
 
 **Stack:** Solidity
 
-**Status:** v0.14.0 development checkpoint (2026-09-17)
+**Status:** v0.17.0 development checkpoint (2026-11-28)
 
 ## Recent checkpoints
-- v0.9.0 (2023-05-24): implement pause and resume that shift stream end and freeze accrual
-- v0.10.0 (2024-10-15): emit lifecycle events and expose stream snapshots
-- v0.11.0 (2024-11-05): refactor stream lookups and centralize accrual math with address guards
 - v0.12.0 (2025-04-12): harden cancellation pause window and zero-transfer handling
 - v0.13.0 (2026-09-09): add Foundry-style harness with mock token and accrual withdrawal test
 - v0.14.0 (2026-09-17): polish test pause freeze and resumed stream end extension math implementation notes in DEVLOG
+- v0.15.0 (2026-10-03): test pause freeze and resumed stream end extension math
+- v0.16.0 (2026-11-25): test cancel settlement, stranger rejection, and double withdrawal guard
+- v0.17.0 (2026-11-28): polish freeze accrued view for cancelled streams and add closed-state regression test implementation notes...
 
 ## Next milestone
-- v0.15.0: test pause freeze and resumed stream end extension math
+- v1.0.0: freeze accrued view for cancelled streams and add closed-state regression test
