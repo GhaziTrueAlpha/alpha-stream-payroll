@@ -18,3 +18,6 @@
 ## v0.17.0 — 2026-11-28
 - polish freeze accrued view for cancelled streams and add closed-state regression test implementation notes...
 
+## v0.18.0 — 2026-12-04
+- prepare freeze accrued view for cancelled streams and add closed-state regression test implementation...
+
