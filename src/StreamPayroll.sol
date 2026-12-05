@@ -115,6 +115,7 @@ contract StreamPayroll {
     }
 
     function _accrued(Stream storage s) internal view returns (uint256) {
+        if (s.closed) return s.withdrawn;
         uint256 t = block.timestamp;
         if (t > s.end) t = s.end;
         if (s.paused && t > s.pausedAt) t = s.pausedAt;

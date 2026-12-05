@@ -1,18 +1,33 @@
 # StreamPayroll: per-second token payroll streams
 
-> DAOs and remote teams still pay contributors in lumpy monthly transfers that either overpay early quits or trap liquidity. StreamPayroll lets an employer escrow tokens into a per-second salary stream where the employee withdraws accrued pay anytime and the employer can pause, resume, or cancel with exact settlement.
+DAOs and remote teams still pay contributors in lumpy monthly transfers that either overpay early quits or trap liquidity. StreamPayroll lets an employer escrow tokens into a per-second salary stream where the employee withdraws accrued pay anytime and the employer can pause, resume, or cancel with exact settlement.
 
-**Stack:** Solidity
+**Stack:** Solidity  
+**Edition:** Public  
+**Maintainer:** Alpha Insiders
 
-**Status:** v0.18.0 development checkpoint (2026-12-04)
+## Features
+- Per-second accrual with withdrawable and accrued views over any ERC-20 token
+- Pause and resume that freeze accrual and shift the stream end by exactly the paused duration
+- Employer cancellation that pays earned wages and refunds the unaccrued remainder atomically
+- Reentrancy-guarded low-level token transfers compatible with non-standard ERC-20 return values
 
-## Recent checkpoints
-- v0.13.0 (2026-09-09): add Foundry-style harness with mock token and accrual withdrawal test
-- v0.14.0 (2026-09-17): polish test pause freeze and resumed stream end extension math implementation notes in DEVLOG
-- v0.15.0 (2026-10-03): test pause freeze and resumed stream end extension math
-- v0.16.0 (2026-11-25): test cancel settlement, stranger rejection, and double withdrawal guard
-- v0.17.0 (2026-11-28): polish freeze accrued view for cancelled streams and add closed-state regression test implementation notes...
-- v0.18.0 (2026-12-04): prepare freeze accrued view for cancelled streams and add closed-state regression test implementation...
+## Quick start
+```bash
+forge test --match-contract StreamPayrollTest; deploy StreamPayroll then approve the token and call createStream(token, employee, deposit, start, end)
+```
 
-## Next milestone
-- v1.0.0: freeze accrued view for cancelled streams and add closed-state regression test
+## Project layout
+- `CHANGELOG.md`
+- `LICENSE`
+- `README.md`
+- `VERSION`
+- `docs/DEVLOG.md`
+- `src/StreamPayroll.sol`
+- `test/StreamPayroll.t.sol`
+
+## Versioning
+This repository follows a versioned commit timeline: each commit in the history records a concrete milestone, starting from 0.1.0 up to v1.0.0. See `CHANGELOG.md` for the full release timeline.
+
+## License
+MIT © 2026 Alpha Insiders

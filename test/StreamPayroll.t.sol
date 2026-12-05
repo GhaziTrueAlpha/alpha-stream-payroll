@@ -106,6 +106,8 @@ contract StreamPayrollTest {
         payroll.cancel(id);
         _eq(token.balanceOf(EMPLOYEE), 300 ether, "earned paid to employee");
         _eq(token.balanceOf(EMPLOYER), 999700 ether, "unearned refunded to employer");
+        _eq(payroll.accrued(id), 300 ether, "closed accrual stays frozen");
+        _eq(payroll.withdrawable(id), 0, "closed stream withdrawable is zero");
         vm.prank(EMPLOYEE);
         (bool afterCancel,) = address(payroll).call(abi.encodeWithSignature("withdraw(uint256)", id));
         require(!afterCancel, "withdraw after cancel must revert");
